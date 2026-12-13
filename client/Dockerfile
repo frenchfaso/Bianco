@@ -1,4 +1,4 @@
-FROM docker.io/library/node:24.22.1-alpine3.23 AS deps
+FROM docker.io/library/node:24.24.0-alpine3.24 AS deps
 
 RUN apk upgrade --no-cache \
     && apk add --no-cache 'ca-certificates>=20261020-r0' \
@@ -26,15 +26,20 @@ COPY . .
 RUN npm run build
 
 
-# This verified builder digest contains Go 1.27.3. The upstream runtime tag
-# downloads an older prebuilt binary, so rebuild Caddy with the patched toolchain.
-FROM docker.io/library/caddy:2.11.7-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4bae3ea949ee6984f301 AS caddy-build
+# Rebuild Caddy with the pinned builder's Go toolchain.
+FROM docker.io/library/caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS caddy-build
 
 RUN apk upgrade --no-cache \
     && apk add --no-cache 'ca-certificates>=20261020-r0' \
+        'brotli-libs>=1.2.1-r0' 'curl>=8.23.0-r0' 'libcurl>=8.23.0-r0' \
     && update-ca-certificates \
     && go version \
-    && CGO_ENABLED=0 xcaddy build v2.11.7 --output /usr/bin/caddy
+    && go mod download github.com/caddyserver/caddy/v2@v2.11.9 \
+    && cp -R "$(go env GOMODCACHE)/github.com/caddyserver/caddy/v2@v2.11.9" /tmp/caddy-src \
+    && cd /tmp/caddy-src \
+    && go get golang.org/x/net@v0.65.0 github.com/klauspost/compress@v1.20.5 \
+        go.opentelemetry.io/otel/sdk@v1.48.0 go.opentelemetry.io/otel/sdk/log@v1.48.0 \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/caddyserver/caddy/v2.CustomVersion=v2.11.9" -o /usr/bin/caddy ./cmd/caddy
 
 
 # The official runtime currently bundles vulnerable curl/libcurl 8.22.0.
@@ -56,7 +61,7 @@ RUN setcap cap_net_bind_service=+ep /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
 
-LABEL org.opencontainers.image.version=v2.11.7 \
+LABEL org.opencontainers.image.version=v2.11.9 \
       org.opencontainers.image.licenses=Apache-2.0 \
       org.opencontainers.image.source=https://github.com/caddyserver/caddy
 

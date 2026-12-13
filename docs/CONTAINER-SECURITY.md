@@ -1,4 +1,31 @@
-# Container security refresh — 2026-10-22
+# Container security
+
+## Production images — 2026-12-13
+
+Grype 0.122.1 with the 2026-12-13 database scanned Linux ARM64 OCI archives
+of the October Compose images and fresh production builds. Counts are package
+matches and can include multiple packages for a single advisory.
+
+| Image | October total | December total | Critical | High | Medium | Low | Negligible | Unknown |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| API | 310 | 216 | 1 | 58 | 64 | 14 | 78 | 1 |
+| Web | 60 | 7 | 0 | 1 | 5 | 0 | 0 | 1 |
+
+The API uses Python 3.13.18 and preserves the system codec build below.
+The [libtiff critical finding](https://security-tracker.debian.org/tracker/CVE-2026-52490)
+references tiffcrop, absent from the API runtime. Grype lists fixes for nine
+lower severity Python findings only on other Python branches. No high or
+critical match in either final image had a fix listed for the installed line.
+Remaining matches have not all been assessed for reachability.
+
+The web build uses Node 24.24.0 and Caddy 2.11.9 compiled with Go 1.27.5.
+Explicit Go module updates address x/net, klauspost/compress and OpenTelemetry
+findings. Recheck these pins when upgrading Caddy. The remaining high match
+is [go-jose v3](https://github.com/advisories/GHSA-mgcc-cww5-fp2q).
+The frontend lockfile also overrides ws for RxDB and glob for Workbox until
+their upstream requirements accept patched releases.
+
+## Container security refresh — 2026-10-22
 
 These changes affect local container recipes only. They do not deploy to or
 change the Galaxy A15, Termux Stacks, Karonte, application data or authentication.
@@ -105,6 +132,47 @@ Sources: [Pillow 13 security notes](https://pillow.readthedocs.io/en/stable/rele
 [Vite advisory](https://github.com/vitejs/vite/security/advisories/GHSA-rq7h-c2jc-7f22),
 [Vitest advisory](https://github.com/vitest-dev/vitest/security/advisories/GHSA-qxg6-89mg-rqv8),
 [cryptography advisory](https://github.com/pyca/cryptography/security/advisories/GHSA-g6cj-pr64-35w5).
+
+## Native codec follow-up — 2026-10-27
+
+The saved API/API-test images still contained Pillow 12.3.0 and cryptography
+49.0.0 even though the source requirements had already been corrected. A fresh
+official Pillow 13.0.0 aarch64 wheel was checked separately: its private
+`libbrotlidec-53ab751a.so.1.2.0` still returned `INVALID` for the new block-switch
+error code. Upgrading Pillow's Python package alone therefore did not correct
+the bundled decoder for CVE-2026-111497.
+
+The server recipe now builds Pillow 13.0.0 from its published source in a
+separate stage and uses Debian's maintained codec libraries in the runtime.
+It requires `libbrotli1>=1.1.0-2+deb13u1` and
+`libssl3t64>=3.5.7-1~deb13u3`, rejects a private Pillow decoder, and checks the
+system decoder's corrected `ERROR_FORMAT_BLOCK_SWITCH` failure path. Build
+tools and development packages stay outside the final image. The ordinary
+base/development/test/production targets and startup commands are preserved.
+
+The production candidate verifies Pillow 13.0.0, cryptography 50.0.2, Python's
+system OpenSSL 3.5.7 and cryptography's separate OpenSSL 4.0.3. JPEG, PNG, WebP,
+TIFF, JPEG2000, AVIF, two-frame GIF, font rendering, LCMS profile conversion and
+Fernet round trips pass. All previously available image modules and codecs
+remain available. Compression now uses Debian's system zlib instead of the
+wheel's private zlib-ng backend; no performance equivalence is claimed.
+
+The matching test candidate passed all 145 API tests with networking disabled
+and a synthetic SQLite database in tmpfs. Production/test image user, working
+directory, command, entrypoint, exposed-port and volume metadata match their
+previous profiles. Final candidates are squashed standalone images; native
+decoder and format checks pass in both. Keep the Pillow source-build version
+in sync with the requirements pin when deliberately updating that dependency.
+
+These are local Mac Podman image changes, with no Galaxy A15/Termux or Karonte
+deployment. Candidate build, feature, library and API-test evidence is under
+`CyberSecurity/.local/mac-podman-remediation-20261027/`. Original project image
+aliases are promoted only by the coordinating security task after validation.
+
+Validation completed with 145 API tests passing offline against a synthetic
+SQLite database. The coordinator promoted `localhost/bianco-api:security-20261027`
+and `localhost/bianco-api-test:security-20261027`; the existing Compose API alias
+also points to the verified production image. No application stack was started.
 
 After building:
 
