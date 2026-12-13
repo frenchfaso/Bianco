@@ -7,7 +7,9 @@ RUN apk upgrade --no-cache \
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# Keep npm's bundled archive and glob parsers out of downstream stages.
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 
 FROM deps AS development
@@ -16,14 +18,14 @@ COPY . .
 
 EXPOSE 5173
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+CMD ["./node_modules/.bin/vite", "--host", "0.0.0.0"]
 
 
 FROM deps AS build
 
 COPY . .
 
-RUN npm run build
+RUN ./node_modules/.bin/vite build
 
 
 # Rebuild Caddy with the pinned builder's Go toolchain.

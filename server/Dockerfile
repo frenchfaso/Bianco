@@ -1,8 +1,9 @@
-FROM docker.io/library/python:3.13.18-slim-trixie AS pillow-build
+FROM docker.io/library/python:3.14.11-slim-trixie AS pillow-build
 
 # Published Pillow wheels carry their own native codecs. Build against Debian's
 # maintained libraries so an OS security update also replaces those codecs.
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         ca-certificates build-essential pkg-config libjpeg62-turbo-dev \
         zlib1g-dev libtiff-dev libfreetype6-dev liblcms2-dev libwebp-dev \
@@ -10,10 +11,11 @@ RUN apt-get update \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libbrotli1)" ge 1.1.0-2+deb13u1 \
     && python -m pip install --no-cache-dir --upgrade 'pip>=26.2.2' 'certifi>=2026.10.19' \
     && MAX_CONCURRENCY=2 python -m pip wheel --no-cache-dir --no-deps \
-        --no-binary=pillow --wheel-dir=/wheels Pillow==13.0.0
+        --no-binary=pillow --wheel-dir=/wheels Pillow==13.0.0 \
+    && rm -rf /var/lib/apt/lists/*
 
 
-FROM docker.io/library/python:3.13.18-slim-trixie AS base
+FROM docker.io/library/python:3.14.11-slim-trixie AS base
 
 # Refresh Debian security fixes even when the upstream image tag is unchanged.
 RUN apt-get update \
