@@ -66,21 +66,17 @@ services:
         condition: service_healthy
 
   e2e-test:
-    image: mcr.microsoft.com/playwright:v1.66.0-noble
-    working_dir: /work
+    build:
+      context: ./client
+      dockerfile: Dockerfile.e2e
     volumes:
-      - ./:/work
-      - e2e_node_modules:/work/client/node_modules
+      - ./client/e2e:/work/client/e2e:ro
     environment:
       PLAYWRIGHT_BASE_URL: http://localhost
     network_mode: service:test-web
     depends_on:
       - test-web
-    command:
-      - sh
-      - -c
-      - npm --prefix client ci --ignore-scripts --no-audit --no-fund && npm --prefix client run test:e2e
+    command: ["./node_modules/.bin/playwright", "test", "-c", "e2e/playwright.config.js"]
 
 volumes:
   client_test_node_modules:
-  e2e_node_modules:

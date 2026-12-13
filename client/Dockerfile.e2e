@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
+
+WORKDIR /work/client
+COPY package.json package-lock.json ./
+# The suite only runs Chromium and WebKit. Install once, before mounting sources.
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+    && rm -rf /ms-playwright/firefox-* /root/.npm \
+        /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx

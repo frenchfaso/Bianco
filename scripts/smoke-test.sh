@@ -10,6 +10,14 @@ export BIANCO_SITE_ADDRESS=:80
 export BIANCO_BIND_ADDRESS=127.0.0.1
 export BIANCO_HTTP_PORT=8088
 
+if [ "${1:-}" = --e2e ]; then
+  # Loopback HTTP and the offline fault proxy need the same cookie hostname.
+  export BIANCO_SESSION_COOKIE_SECURE=false
+  export PLAYWRIGHT_BASE_URL="http://localhost:${BIANCO_HTTP_PORT}"
+  export BIANCO_TEST_AUTH_USER="$BIANCO_AUTH_USER"
+  export BIANCO_TEST_AUTH_PASSWORD=smoke-password
+fi
+
 cleanup() {
   rm -f "${cookie_jar:-}"
   docker compose down -v --remove-orphans
@@ -57,3 +65,7 @@ docker compose exec -T api python -c \
   'import json, os, urllib.request; payload=json.dumps({"checkpoint":{"sequence":0},"batchSize":1}).encode(); request=urllib.request.Request("http://localhost:8000/api/sync/receipts/pull", data=payload, headers={"Authorization":"Bearer "+os.environ["BIANCO_SYNC_TOKEN"], "Content-Type":"application/json"}); urllib.request.urlopen(request)'
 
 echo "Bianco production smoke test passed"
+
+if [ "${1:-}" = --e2e ]; then
+  npm --prefix client run test:e2e
+fi

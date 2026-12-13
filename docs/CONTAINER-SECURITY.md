@@ -1,5 +1,32 @@
 # Container security
 
+## All build targets — 2026-12-13
+
+Grype 0.122.1, December 13 database, Linux ARM64 OCI builds. Counts are
+package matches per target, not unique vulnerabilities. Do not sum rows.
+
+| Target | Before | After | Critical | High |
+|---|---:|---:|---:|---:|
+| Client deps, development, build (each) | 31 | 3 | 0 | 0 |
+| Caddy builder | 9 | 9 | 0 | 1 |
+| Web production | 7 | 7 | 0 | 1 |
+| Pillow builder | 1032 | 990 | 3 | 105 |
+| API base, development, test, production (each) | 216 | 215 | 1 | 58 |
+| Local browser tests (stock Playwright 1.66 vs derived) | 2637 | 2594 | 0 | 2 |
+
+Prefer refreshed upstream bases, then apply distribution updates. Python
+3.14.11 replaces 3.13.18. Keep Alpine 3.24 for now: 3.25 added nine high
+BusyBox matches per Node/web image. Recheck on the next base refresh.
+The critical Debian matches all refer to the same tiffcrop issue below.
+Eight Python matches list fixes only in other release lines.
+
+The Node and local browser images still use npm during locked installation
+with lifecycle scripts disabled. Removing npm afterwards limits exposure in
+the merged filesystem, not during install or in inherited layers. The local
+runner also drops unused Firefox. Its two remaining high matches are GStreamer
+packages. GitHub Actions installs Chromium and WebKit directly on Ubuntu,
+not via that image. No reachability or zero-vulnerability guarantee is implied.
+
 ## Production images — 2026-12-13
 
 Grype 0.122.1 with the 2026-12-13 database scanned Linux ARM64 OCI archives
